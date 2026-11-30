@@ -69,7 +69,7 @@ export class BookPI {
       throw new Error("Web Crypto is required to create a cryptographic BookPI anchor.");
     }
 
-    const anchorId = \`bpi_\${ts}_\${cryptoApi.randomUUID()}\`;
+    const anchorId = `bpi_${ts}_${cryptoApi.randomUUID()}`;
     const hash = await this.computeHash(payload, ts);
 
     const result: BookPIAnchorResult = {
@@ -120,6 +120,6 @@ export class BookPI {
     const bytes = new TextEncoder().encode(raw);
     const digest = await globalThis.crypto.subtle.digest(algorithm, bytes);
     const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    return \`\${algorithm.toLowerCase()}:\${hex}\`;
+    return `${algorithm.toLowerCase()}:${hex}`;
   }
 }
