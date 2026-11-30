@@ -28,10 +28,10 @@ export class MSRThreatToBookPIAdapter {
    * Ancla una señal de amenaza individual en BookPI.
    * Útil para trazabilidad detallada (nivel evento).
    */
-  anchorSignal(signal: MSRThreatSignal) {
+  async anchorSignal(signal: MSRThreatSignal) {
     const level = mapThreatToBookPILevel(signal.level);
 
-    this.bookpi.anchorEvent({
+    await this.bookpi.anchorEvent({
       domain: "threat",
       type: "threat_signal",
       level,
@@ -56,7 +56,7 @@ export class MSRThreatToBookPIAdapter {
    * Útil cuando el motor de amenaza considera que el estado global
    * del sistema debe quedar registrado como hito civilizatorio.
    */
-  anchorContext(context: MSRThreatContext) {
+  async anchorContext(context: MSRThreatContext) {
     const level = mapThreatToBookPILevel(context.currentLevel);
 
     this.bookpi.anchorEvent({
