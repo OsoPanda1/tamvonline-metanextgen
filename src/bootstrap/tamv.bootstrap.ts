@@ -54,7 +54,7 @@ export async function bootstrapTAMV(
 
   // 1) BookPI · Libro civilizatorio
   const bookpi = new BookPI({
-    hashAlgo: "SHA3-512",
+    hashAlgo: "SHA-512",
     defaultAuditLevel: "high",
     redactSecrets: true,
     jurisdiction: "MX",
@@ -75,7 +75,7 @@ export async function bootstrapTAMV(
 
   if (!constitutionEngine.verifyIntegrity()) {
     // Si la Constitución está comprometida, no levantamos el mundo.
-    bookpi.anchorEvent({
+    await bookpi.anchorEvent({
       domain: "constitution",
       type: "integrity_failure",
       level: "critical",
