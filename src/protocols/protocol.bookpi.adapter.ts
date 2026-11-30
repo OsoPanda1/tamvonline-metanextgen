@@ -97,15 +97,15 @@ export class ProtocolToBookPIAdapter {
       candidateForLedger: shouldLedgerState(context.state, context.id),
     };
 
-    this.bookpi.anchorEvent(payload);
+    await this.bookpi.anchorEvent(payload);
   }
 
   /**
    * Atajo para anclar trigger y estado inicial (arming) juntos
    * cuando se inicia un nuevo episodio.
    */
-  anchorTriggerAndState(trigger: ProtocolTrigger, context: ProtocolContext) {
-    this.anchorTrigger(trigger);
-    this.anchorState(context);
+  async anchorTriggerAndState(trigger: ProtocolTrigger, context: ProtocolContext) {
+    await this.anchorTrigger(trigger);
+    await this.anchorState(context);
   }
 }
