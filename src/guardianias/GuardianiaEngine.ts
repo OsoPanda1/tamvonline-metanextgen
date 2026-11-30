@@ -45,7 +45,7 @@ export class GuardianiasEngine {
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
-  evaluate(state: CognitiveState): GuardianiaSnapshot {
+  async evaluate(state: CognitiveState): Promise<GuardianiaSnapshot> {
     const now = Date.now();
     const { perceivedRisk, mood, activeProtocols } = state;
 
@@ -80,7 +80,7 @@ export class GuardianiasEngine {
       this.status = newStatus;
       this.lastChange = now;
 
-      this.anchorGuardianiaEvent("guardiania_status_changed", "high", {
+      await this.anchorGuardianiaEvent("guardiania_status_changed", "high", {
         guardianiaId: this.config.id,
         name: this.config.name,
         previousStatus: previous,
@@ -92,7 +92,7 @@ export class GuardianiasEngine {
     }
 
     if (this.status === "escalated") {
-      this.anchorGuardianiaEvent("guardiania_escalation_required", "critical", {
+      await this.anchorGuardianiaEvent("guardiania_escalation_required", "critical", {
         guardianiaId: this.config.id,
         name: this.config.name,
         mood,
@@ -114,7 +114,7 @@ export class GuardianiasEngine {
     };
   }
 
-  private anchorGuardianiaEvent(
+  private async anchorGuardianiaEvent(
     type: string,
     level: "low" | "normal" | "high" | "critical",
     data: Record<string, unknown>,
@@ -126,6 +126,6 @@ export class GuardianiasEngine {
       data,
       candidateForLedger: level === "critical",
     };
-    this.bookpi.anchorEvent(payload);
+    await this.bookpi.anchorEvent(payload);
   }
 }
