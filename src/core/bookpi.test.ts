@@ -46,14 +46,15 @@ describe("BookPI cryptographic anchors", () => {
 
   it("redacts credential-like fields before hashing by default", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
-    const bookpi = new BookPI({ hashAlgo: "SHA-256" });
-    const first = await bookpi.anchorEvent({
+    const firstBook = new BookPI({ hashAlgo: "SHA-256" });
+    const secondBook = new BookPI({ hashAlgo: "SHA-256" });
+    const first = await firstBook.anchorEvent({
       domain: "security",
       type: "credential_event",
       level: "critical",
       data: { action: "login", api_token: "secret-value-one", nested: { password: "pass-one" } },
     });
-    const second = await bookpi.anchorEvent({
+    const second = await secondBook.anchorEvent({
       domain: "security",
       type: "credential_event",
       level: "critical",
