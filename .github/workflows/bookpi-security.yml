@@ -12,6 +12,8 @@ on:
       - "src/protocols/protocol.bookpi.adapter.ts"
       - "src/protocols/protocol.lifecycle.ts"
       - "src/msr/msr.threat.bookpi.adapter.ts"
+      - "src/lib/tamv/msr-blockchain.ts"
+      - "src/lib/tamv/msr-blockchain.test.ts"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/bookpi-security.yml"
@@ -55,8 +57,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: BookPI cryptographic regression tests
-        run: npm run test -- src/core/bookpi.test.ts
+        run: npm run test -- src/core/bookpi.test.ts src/lib/tamv/msr-blockchain.test.ts
       - name: Lint changed security surfaces
-        run: npx eslint src/core/bookpi.ts src/core/bookpi.test.ts src/bootstrap/tamv.bootstrap.ts src/cognition/cognition.machine.ts src/guardianias/GuardianiaEngine.ts src/protocols/protocol.bookpi.adapter.ts src/protocols/protocol.lifecycle.ts src/msr/msr.threat.bookpi.adapter.ts
+        run: npx eslint src/core/bookpi.ts src/core/bookpi.test.ts src/bootstrap/tamv.bootstrap.ts src/cognition/cognition.machine.ts src/guardianias/GuardianiaEngine.ts src/protocols/protocol.bookpi.adapter.ts src/protocols/protocol.lifecycle.ts src/msr/msr.threat.bookpi.adapter.ts src/lib/tamv/msr-blockchain.ts src/lib/tamv/msr-blockchain.test.ts
       - name: Production build
         run: npm run build
