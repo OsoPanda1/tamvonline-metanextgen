@@ -71,4 +71,30 @@ describe("MSRNodeClient", () => {
     const client = new MSRNodeClient({ baseUrl: "https://msr.example", expectedChain: chain, maxResponseBytes: 8, fetchImpl });
     await expect(client.getInfo()).rejects.toMatchObject({ code: "PROTOCOL" });
   });
+
+  it("validates BookPI inclusion proof hashes and contract", async () => {
+    const proof = { entry_hash: "f".repeat(64), master_msr_root: "9".repeat(64), included: true };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(info)).mockResolvedValueOnce(jsonResponse(proof));
+    await expect(makeClient(fetchImpl).getInclusionProof(proof.entry_hash)).resolves.toMatchObject(proof);
+    const invalid = vi.fn<typeof fetch>();
+    await expect(makeClient(invalid).getInclusionProof("not-a-hash")).rejects.toMatchObject({ code: "PROTOCOL" });
+    expect(invalid).not.toHaveBeenCalled();
+  });
+
+  it("rejects transaction receipts with malformed hashes", async () => {
+    const badReceipt = { seq: 4, tx_hash: "not-a-hash", entry_hash: "e".repeat(64), status: "APPROVED" };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(info)).mockResolvedValueOnce(jsonResponse(badReceipt, 201));
+    await expect(makeClient(fetchImpl).submitSignedTransaction({
+      body: { chain, type: "create_cell", actor: "did:tamv:test", nonce: 0, expires: 1, payload: {} },
+      signatures: [{ ed25519: "signature", mldsa65: "signature" }],
+    })).rejects.toMatchObject({ code: "PROTOCOL" });
+  });
+
+  it("rejects non-JSON upstream responses", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("upstream internal error", {
+      status: 502, headers: { "content-type": "text/plain" },
+    }));
+    await expect(makeClient(fetchImpl).getInfo()).rejects.toMatchObject({ code: "PROTOCOL" });
+  });
+
 });
