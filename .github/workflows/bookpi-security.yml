@@ -28,6 +28,8 @@ on:
       - "src/protocols/protocol.bookpi.adapter.ts"
       - "src/protocols/protocol.lifecycle.ts"
       - "src/msr/msr.threat.bookpi.adapter.ts"
+      - "src/lib/tamv/msr-blockchain.ts"
+      - "src/lib/tamv/msr-blockchain.test.ts"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/bookpi-security.yml"
