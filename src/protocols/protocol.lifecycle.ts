@@ -64,7 +64,7 @@ export interface BookPIPort {
     level: "medium" | "high" | "critical";
     data: unknown;
     candidateForLedger?: boolean;
-  }): { anchorId: string };
+  }): Promise<{ anchorId: string }>;
 }
 
 export interface EOCTPort {
@@ -205,11 +205,11 @@ export class ProtocolLifecycle {
   /* ============================
    * TRANSICIÓN BLINDADA
    * ============================ */
-  transition(
+  async transition(
     next: ProtocolState,
     reason: string,
     authority: ProtocolAuthority,
-  ): void {
+  ): Promise<void> {
     assertTransition(this.ctx.state, next);
 
     this.ctx = {
@@ -221,7 +221,7 @@ export class ProtocolLifecycle {
     };
 
     this.record(next, reason);
-    this.register(next, reason);
+    await this.register(next, reason);
     this.notifyEOCTIfCritical(next, reason);
   }
 
@@ -256,7 +256,7 @@ export class ProtocolLifecycle {
   /* ============================
    * REGISTROS MSR + BOOKPI
    * ============================ */
-  private register(state: ProtocolState, reason: string) {
+  private async register(state: ProtocolState, reason: string) {
     const msrResult = this.msr.append({
       domain: "protocols",
       type: "protocol_state_transition",
@@ -275,7 +275,7 @@ export class ProtocolLifecycle {
           ? "high"
           : "medium";
 
-    const anchor = this.bookpi.anchorEvent({
+    const anchor = await this.bookpi.anchorEvent({
       domain: "protocols",
       type: "state_transition",
       level,
