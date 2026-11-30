@@ -27,6 +27,7 @@ export interface BookPIEventPayload {
 export interface BookPIAnchorResult {
   anchorId: string;
   hash: string;
+  prevHash: string | null;
   ts: number;
   candidateForLedger: boolean;
 }
@@ -72,10 +73,12 @@ export class BookPI {
       }
 
       const anchorId = `bpi_${ts}_${cryptoApi.randomUUID()}`;
-      const hash = await this.computeHash(payload, ts);
+      const prevHash = this.lastHash;
+      const hash = await this.computeHash(payload, ts, prevHash);
       const result: BookPIAnchorResult = {
         anchorId,
         hash,
+        prevHash,
         ts,
         candidateForLedger: payload.candidateForLedger ?? false,
       };
@@ -109,7 +112,7 @@ export class BookPI {
     return null;
   }
 
-  private async computeHash(payload: BookPIEventPayload, ts: number): Promise<string> {
+  private async computeHash(payload: BookPIEventPayload, ts: number, prevHash: string | null): Promise<string> {
     const algorithm = this.normalizedHashAlgorithm();
     if (!algorithm) {
       throw new Error("Unsupported BookPI hash algorithm. Use SHA-256, SHA-384, or SHA-512.");
@@ -118,7 +121,7 @@ export class BookPI {
     const raw = JSON.stringify({
       ...payload,
       ts,
-      prevHash: this.lastHash,
+      prevHash,
       jurisdiction: this.config.jurisdiction,
     });
     const bytes = new TextEncoder().encode(raw);
