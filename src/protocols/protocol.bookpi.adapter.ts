@@ -40,7 +40,7 @@ function shouldLedgerState(state: ProtocolState, protocolId: ProtocolId): boolea
 export class ProtocolToBookPIAdapter {
   constructor(private readonly bookpi: BookPI) {}
 
-  anchorTrigger(trigger: ProtocolTrigger) {
+  async anchorTrigger(trigger: ProtocolTrigger) {
     const payload: BookPIEventPayload = {
       domain: "protocols",
       type: "protocol_trigger",
@@ -60,10 +60,10 @@ export class ProtocolToBookPIAdapter {
       candidateForLedger: shouldLedgerTrigger(trigger.protocolId),
     };
 
-    this.bookpi.anchorEvent(payload);
+    await this.bookpi.anchorEvent(payload);
   }
 
-  anchorState(context: ProtocolContext) {
+  async anchorState(context: ProtocolContext) {
     const level = levelForState(context.state, context.id);
 
     const payload: BookPIEventPayload = {
@@ -97,15 +97,15 @@ export class ProtocolToBookPIAdapter {
       candidateForLedger: shouldLedgerState(context.state, context.id),
     };
 
-    this.bookpi.anchorEvent(payload);
+    await this.bookpi.anchorEvent(payload);
   }
 
   /**
    * Atajo para anclar trigger y estado inicial (arming) juntos
    * cuando se inicia un nuevo episodio.
    */
-  anchorTriggerAndState(trigger: ProtocolTrigger, context: ProtocolContext) {
-    this.anchorTrigger(trigger);
-    this.anchorState(context);
+  async anchorTriggerAndState(trigger: ProtocolTrigger, context: ProtocolContext) {
+    await this.anchorTrigger(trigger);
+    await this.anchorState(context);
   }
 }

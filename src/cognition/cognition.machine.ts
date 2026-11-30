@@ -28,7 +28,7 @@ export class CognitiveMachine {
     return { ...this.state };
   }
 
-  updateState(partial: Partial<CognitiveState>): CognitiveState {
+  async updateState(partial: Partial<CognitiveState>): Promise<CognitiveState> {
     this.state = {
       ...this.state,
       ...partial,
@@ -36,7 +36,7 @@ export class CognitiveMachine {
     };
 
     if (this.bookpi && this.state.perceivedRisk > 0.7) {
-      this.bookpi.anchorEvent({
+      await this.bookpi.anchorEvent({
         domain: "cognition",
         type: "high_risk_state",
         level: "high",
