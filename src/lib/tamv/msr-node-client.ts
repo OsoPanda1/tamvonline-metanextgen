@@ -129,6 +129,7 @@ export class MSRNodeClient {
   }
 
   async submitSignedTransaction(tx: MSRSignedTransaction): Promise<MSRSubmitResult> {
+    await this.getInfo();
     if (!isRecord(tx) || !isRecord(tx.body) || !Array.isArray(tx.signatures)) {
       throw new MSRNodeClientError("Transaction must contain body and signatures.", "PROTOCOL");
     }
@@ -158,6 +159,7 @@ export class MSRNodeClient {
   }
 
   async getBalance(cellId: string): Promise<MSRBalance> {
+    await this.getInfo();
     if (!cellId.trim() || cellId.length > 256) {
       throw new MSRNodeClientError("cellId must contain 1–256 characters.", "PROTOCOL");
     }
@@ -173,6 +175,7 @@ export class MSRNodeClient {
   }
 
   async getInclusionProof(entryHash: string): Promise<Record<string, unknown>> {
+    await this.getInfo();
     if (!HASH_RE.test(entryHash)) {
       throw new MSRNodeClientError("entryHash must be a 64-character lowercase hex hash.", "PROTOCOL");
     }
