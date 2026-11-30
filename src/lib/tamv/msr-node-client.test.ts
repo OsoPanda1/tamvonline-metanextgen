@@ -42,7 +42,7 @@ describe("MSRNodeClient", () => {
 
   it("forwards an already-signed transaction and validates the receipt", async () => {
     const receipt = { seq: 4, tx_hash: "d".repeat(64), entry_hash: "e".repeat(64), status: "APPROVED" };
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(receipt, 201));
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(info)).mockResolvedValueOnce(jsonResponse(receipt, 201));
     const client = makeClient(fetchImpl);
     const result = await client.submitSignedTransaction({
       body: { chain, type: "create_cell", actor: "did:tamv:test", nonce: 0, expires: 1, payload: { cell_id: "test" } },
@@ -53,7 +53,7 @@ describe("MSRNodeClient", () => {
   });
 
   it("validates balance schema and URL-encodes cell IDs", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ cell_id: "cell/a", balance_tc: 42, frozen: false }));
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(info)).mockResolvedValueOnce(jsonResponse({ cell_id: "cell/a", balance_tc: 42, frozen: false }));
     const result = await makeClient(fetchImpl).getBalance("cell/a");
     expect(result.balance_tc).toBe(42);
     expect(fetchImpl).toHaveBeenCalledWith("https://msr.example/v3/msr/balance/cell%2Fa", expect.any(Object));
