@@ -118,15 +118,54 @@ export class BookPI {
       throw new Error("Unsupported BookPI hash algorithm. Use SHA-256, SHA-384, or SHA-512.");
     }
 
-    const raw = JSON.stringify({
-      ...payload,
+    // Audit records must not accidentally persist credentials in a future storage adapter.
+    // Redaction is enabled by default; this also keeps the digest independent of secret values.
+    const normalizedPayload = normalizeForAudit(payload, this.config.redactSecrets !== false);
+    const raw = stableStringify({
+      payload: normalizedPayload,
       ts,
       prevHash,
       jurisdiction: this.config.jurisdiction,
+      contextTag: this.config.contextTag,
+      dataClassification: this.config.dataClassification,
     });
     const bytes = new TextEncoder().encode(raw);
     const digest = await globalThis.crypto.subtle.digest(algorithm, bytes);
     const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
     return `${algorithm.toLowerCase()}:${hex}`;
   }
+}
+
+const REDACTED = "[REDACTED]";
+const SENSITIVE_KEY = /(password|passwd|secret|token|authorization|api[_-]?key|client[_-]?secret|private[_-]?key|refresh[_-]?token|access[_-]?token|cookie|session)/i;
+
+/** Return a JSON-safe, key-sorted representation and reject cyclic payloads. */
+function normalizeForAudit(value: unknown, redactSecrets: boolean, key = "", ancestors = new Set<object>()): unknown {
+  if (redactSecrets && SENSITIVE_KEY.test(key)) return REDACTED;
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : String(value);
+  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "undefined" || typeof value === "function" || typeof value === "symbol") return "[UNSERIALIZABLE]";
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "[INVALID_DATE]" : value.toISOString();
+  if (typeof value !== "object") return String(value);
+
+  if (ancestors.has(value)) throw new TypeError("BookPI event payload must not contain circular references.");
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => normalizeForAudit(item, redactSecrets, "", ancestors));
+    }
+    const input = value as Record<string, unknown>;
+    const output: Record<string, unknown> = {};
+    for (const property of Object.keys(input).sort()) {
+      output[property] = normalizeForAudit(input[property], redactSecrets, property, ancestors);
+    }
+    return output;
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
+function stableStringify(value: unknown): string {
+  return JSON.stringify(value);
 }
