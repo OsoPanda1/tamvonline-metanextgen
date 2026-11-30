@@ -1,7 +1,7 @@
 /**
- * MSR™ — Meta-System Registry / Blockchain Bridge TAMV
- * Ledger institucional de eventos irreversibles
- * Prepara payloads para anclaje en ledger externo
+ * MSR™ — Meta-System Registry / External Ledger Adapter
+ * Prepares an in-memory event-chain entry and a payload for an external ledger.
+ * It does not submit a transaction or independently verify external confirmation.
  */
 
 import { hash256 } from './dekateotl';
@@ -22,7 +22,7 @@ export interface MSREntry {
 let chainHead: string = '0x0000_GENESIS_TAMV';
 
 /**
- * Create an MSR entry with chain linking
+ * Create an in-memory MSR entry with chain linking. This does not persist or submit it.
  */
 export async function createMSREntry(
   type: BookPIEventType,
@@ -84,13 +84,18 @@ export async function prepareLedgerPayload(entry: MSREntry): Promise<{
 }
 
 /**
- * Record external ledger confirmation
+ * Attach a caller-supplied transaction identifier after external confirmation.
+ * This helper records the assertion; it does not query or verify a blockchain.
  */
 export function confirmLedgerTx(entry: MSREntry, txId: string): MSREntry {
+  if (typeof txId !== "string" || txId.trim().length === 0) {
+    throw new Error("A non-empty external ledger transaction ID is required.");
+  }
+
   return {
     ...entry,
-    ledger_tx_id: txId,
     ledger_ready: false,
+    ledger_tx_id: txId.trim(),
   };
 }
 
