@@ -117,7 +117,7 @@ export async function bootstrapTAMV(
   });
 
   // 7) Anchor de arranque del kernel
-  bookpi.anchorEvent({
+  await bookpi.anchorEvent({
     domain: "system",
     type: "tamv_kernel_bootstrap",
     level: mode === "safe" ? "critical" : "high",
