@@ -19,51 +19,71 @@ export interface MSREntry {
   ledger_tx_id: string | null;
 }
 
-let chainHead: string = '0x0000_GENESIS_TAMV';
+let chainHead = '0x0000_GENESIS_TAMV';
+let msrWriteQueue: Promise<void> = Promise.resolve();
 
-/**
- * Create an in-memory MSR entry with chain linking. This does not persist or submit it.
- */
+function stableSerialize(value: unknown): string {
+  const seen = new Set<object>();
+  const normalize = (input: unknown): unknown => {
+    if (input === null || typeof input !== 'object') {
+      if (typeof input === 'bigint') return input.toString();
+      if (typeof input === 'number' && !Number.isFinite(input)) return String(input);
+      return input;
+    }
+    if (seen.has(input)) throw new TypeError('MSR payload must not contain circular references.');
+    seen.add(input);
+    try {
+      if (Array.isArray(input)) return input.map(normalize);
+      const object = input as Record<string, unknown>;
+      const result: Record<string, unknown> = {};
+      for (const key of Object.keys(object).sort()) result[key] = normalize(object[key]);
+      return result;
+    } finally {
+      seen.delete(input);
+    }
+  };
+  return JSON.stringify(normalize(value));
+}
+
+/** Create an in-memory MSR entry in a serialized order. No persistence or external submission occurs. */
 export async function createMSREntry(
   type: BookPIEventType,
   actorId: string,
   payload: Record<string, unknown>
 ): Promise<MSREntry> {
-  const timestamp = new Date().toISOString();
-  const payloadHash = await hash256(JSON.stringify(payload));
-  const chainHash = await hash256(`${chainHead}:${payloadHash}:${timestamp}`);
-
-  const entry: MSREntry = {
-    id: crypto.randomUUID(),
-    type,
-    actor_did: `did:tamv:${actorId}`,
-    timestamp,
-    payload_hash: payloadHash,
-    chain_hash: chainHash,
-    signature: null,
-    ledger_ready: true,
-    ledger_tx_id: null,
-  };
-
-  chainHead = chainHash;
-
-  // Also anchor in BookPI
-  try {
-    await anchorEvent(type, actorId, {
-      ...payload,
-      msr_entry_id: entry.id,
-      msr_chain_hash: chainHash,
-    }, 'MSR_ANCHORED');
-  } catch (e) {
-    console.error('[MSR] BookPI anchor failed:', e);
-  }
-
-  return entry;
+  const task = msrWriteQueue.then(async () => {
+    const timestamp = new Date().toISOString();
+    const payloadHash = await hash256(stableSerialize(payload));
+    const chainHash = await hash256(`${chainHead}:${payloadHash}:${timestamp}`);
+    const entry: MSREntry = {
+      id: crypto.randomUUID(),
+      type,
+      actor_did: `did:tamv:${actorId}`,
+      timestamp,
+      payload_hash: payloadHash,
+      chain_hash: chainHash,
+      signature: null,
+      ledger_ready: true,
+      ledger_tx_id: null,
+    };
+    chainHead = chainHash;
+    try {
+      await anchorEvent(type, actorId, {
+        ...payload,
+        msr_entry_id: entry.id,
+        msr_chain_hash: chainHash,
+      }, 'MSR_ANCHORED');
+    } catch {
+      // The MSR entry is returned, but BookPI anchoring failure must be visible to callers/telemetry.
+      // Do not log payloads or credentials.
+      console.error('[MSR] BookPI anchor failed.');
+    }
+    return entry;
+  });
+  msrWriteQueue = task.then(() => undefined, () => undefined);
+  return task;
 }
 
-/**
- * Prepare payload for external blockchain submission
- */
 export async function prepareLedgerPayload(entry: MSREntry): Promise<{
   contract_call: string;
   args: Record<string, string>;
@@ -83,25 +103,10 @@ export async function prepareLedgerPayload(entry: MSREntry): Promise<{
   };
 }
 
-/**
- * Attach a caller-supplied transaction identifier after external confirmation.
- * This helper records the assertion; it does not query or verify a blockchain.
- */
+/** Records a caller-supplied transaction ID; does not query or verify a blockchain. */
 export function confirmLedgerTx(entry: MSREntry, txId: string): MSREntry {
-  if (typeof txId !== "string" || txId.trim().length === 0) {
-    throw new Error("A non-empty external ledger transaction ID is required.");
-  }
-
-  return {
-    ...entry,
-    ledger_ready: false,
-    ledger_tx_id: txId.trim(),
-  };
+  if (typeof txId !== 'string' || txId.trim().length === 0) throw new Error('A non-empty external ledger transaction ID is required.');
+  return { ...entry, ledger_ready: false, ledger_tx_id: txId.trim() };
 }
 
-/**
- * Get current chain head hash
- */
-export function getChainHead(): string {
-  return chainHead;
-}
+export function getChainHead(): string { return chainHead; }
