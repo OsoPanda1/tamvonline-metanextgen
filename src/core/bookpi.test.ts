@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BookPI } from "./bookpi";
 
 describe("BookPI cryptographic anchors", () => {
@@ -37,6 +37,65 @@ describe("BookPI cryptographic anchors", () => {
 
   it("rejects unsupported algorithm names instead of silently ignoring configuration", () => {
     expect(() => new BookPI({ hashAlgo: "SHA3-512" })).toThrow(/Unsupported BookPI hash algorithm/u);
+  });
+
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("redacts credential-like fields before hashing by default", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const bookpi = new BookPI({ hashAlgo: "SHA-256" });
+    const first = await bookpi.anchorEvent({
+      domain: "security",
+      type: "credential_event",
+      level: "critical",
+      data: { action: "login", api_token: "secret-value-one", nested: { password: "pass-one" } },
+    });
+    const second = await bookpi.anchorEvent({
+      domain: "security",
+      type: "credential_event",
+      level: "critical",
+      data: { action: "login", api_token: "secret-value-two", nested: { password: "pass-two" } },
+    });
+
+    // Both records redact these values, so changing only credentials does not alter the digest.
+    expect(first.hash).toBe(second.hash);
+  });
+
+  it("uses stable object-key ordering when generating the digest", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const left = new BookPI({ hashAlgo: "SHA-256" });
+    const right = new BookPI({ hashAlgo: "SHA-256" });
+    const first = await left.anchorEvent({
+      domain: "audit",
+      type: "stable_json",
+      level: "normal",
+      data: { z: 3, a: 1, nested: { y: true, b: "value" } },
+    });
+    const second = await right.anchorEvent({
+      domain: "audit",
+      type: "stable_json",
+      level: "normal",
+      data: { nested: { b: "value", y: true }, a: 1, z: 3 },
+    });
+
+    expect(first.hash).toBe(second.hash);
+  });
+
+  it("rejects cyclic event data instead of producing an ambiguous audit record", async () => {
+    const bookpi = new BookPI({ hashAlgo: "SHA-256" });
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+
+    await expect(bookpi.anchorEvent({
+      domain: "audit",
+      type: "cyclic_payload",
+      level: "high",
+      data: cyclic,
+    })).rejects.toThrow(/circular references/u);
+    expect(bookpi.getAnchors()).toHaveLength(0);
   });
 
   it("supports SHA-512 with an explicit digest identifier", async () => {
