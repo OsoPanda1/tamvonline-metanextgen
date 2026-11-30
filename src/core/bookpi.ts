@@ -40,6 +40,7 @@ export class BookPI {
   private readonly config: BookPIConfig;
   private anchors: BookPIAnchorResult[] = [];
   private lastHash: string | null = null;
+  private anchorQueue: Promise<void> = Promise.resolve();
 
   constructor(config?: BookPIConfig) {
     this.config = {
@@ -63,26 +64,29 @@ export class BookPI {
    * Ancla un evento en el libro civilizatorio.
    */
   async anchorEvent(payload: BookPIEventPayload): Promise<BookPIAnchorResult> {
-    const ts = Date.now();
-    const cryptoApi = globalThis.crypto;
-    if (!cryptoApi?.subtle || typeof cryptoApi.randomUUID !== "function") {
-      throw new Error("Web Crypto is required to create a cryptographic BookPI anchor.");
-    }
+    const task = this.anchorQueue.then(async () => {
+      const ts = Date.now();
+      const cryptoApi = globalThis.crypto;
+      if (!cryptoApi?.subtle || typeof cryptoApi.randomUUID !== "function") {
+        throw new Error("Web Crypto is required to create a cryptographic BookPI anchor.");
+      }
 
-    const anchorId = `bpi_${ts}_${cryptoApi.randomUUID()}`;
-    const hash = await this.computeHash(payload, ts);
+      const anchorId = `bpi_${ts}_${cryptoApi.randomUUID()}`;
+      const hash = await this.computeHash(payload, ts);
+      const result: BookPIAnchorResult = {
+        anchorId,
+        hash,
+        ts,
+        candidateForLedger: payload.candidateForLedger ?? false,
+      };
 
-    const result: BookPIAnchorResult = {
-      anchorId,
-      hash,
-      ts,
-      candidateForLedger: payload.candidateForLedger ?? false,
-    };
+      this.anchors.push(result);
+      this.lastHash = hash;
+      return result;
+    });
 
-    this.anchors.push(result);
-    this.lastHash = hash;
-
-    return result;
+    this.anchorQueue = task.then(() => undefined, () => undefined);
+    return task;
   }
 
   getAnchors(): BookPIAnchorResult[] {
