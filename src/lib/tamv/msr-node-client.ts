@@ -151,8 +151,8 @@ export class MSRNodeClient {
     if (!isRecord(data)
       || data.status !== "APPROVED"
       || !Number.isSafeInteger(data.seq)
-      || typeof data.tx_hash !== "string"
-      || typeof data.entry_hash !== "string") {
+      || typeof data.tx_hash !== "string" || !HASH_RE.test(data.tx_hash)
+      || typeof data.entry_hash !== "string" || !HASH_RE.test(data.entry_hash)) {
       throw new MSRNodeClientError("MSR transaction response violates the expected contract.", "PROTOCOL");
     }
     return data as unknown as MSRSubmitResult;
