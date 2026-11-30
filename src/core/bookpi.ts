@@ -53,15 +53,24 @@ export class BookPI {
       originCountry: "MX",
       ...config,
     };
+
+    if (!this.normalizedHashAlgorithm()) {
+      throw new Error("Unsupported BookPI hash algorithm. Use SHA-256, SHA-384, or SHA-512.");
+    }
   }
 
   /**
    * Ancla un evento en el libro civilizatorio.
    */
-  anchorEvent(payload: BookPIEventPayload): BookPIAnchorResult {
+  async anchorEvent(payload: BookPIEventPayload): Promise<BookPIAnchorResult> {
     const ts = Date.now();
-    const anchorId = `bpi_${ts}_${Math.random().toString(36).slice(2, 8)}`;
-    const hash = this.computeHash(payload, ts);
+    const cryptoApi = globalThis.crypto;
+    if (!cryptoApi?.subtle || typeof cryptoApi.randomUUID !== "function") {
+      throw new Error("Web Crypto is required to create a cryptographic BookPI anchor.");
+    }
+
+    const anchorId = \`bpi_\${ts}_\${cryptoApi.randomUUID()}\`;
+    const hash = await this.computeHash(payload, ts);
 
     const result: BookPIAnchorResult = {
       anchorId,
@@ -88,20 +97,29 @@ export class BookPI {
     return { ...this.config };
   }
 
-  private computeHash(payload: BookPIEventPayload, ts: number): string {
-    // Simplified hash for in-memory usage
+  private normalizedHashAlgorithm(): "SHA-256" | "SHA-384" | "SHA-512" | null {
+    const normalized = this.config.hashAlgo?.trim().toUpperCase().replaceAll("_", "-");
+    if (normalized === "SHA-256" || normalized === "SHA-384" || normalized === "SHA-512") {
+      return normalized;
+    }
+    return null;
+  }
+
+  private async computeHash(payload: BookPIEventPayload, ts: number): Promise<string> {
+    const algorithm = this.normalizedHashAlgorithm();
+    if (!algorithm) {
+      throw new Error("Unsupported BookPI hash algorithm. Use SHA-256, SHA-384, or SHA-512.");
+    }
+
     const raw = JSON.stringify({
       ...payload,
       ts,
       prevHash: this.lastHash,
       jurisdiction: this.config.jurisdiction,
     });
-    // Simple deterministic hash (for browser compatibility without crypto import)
-    let hash = 0;
-    for (let i = 0; i < raw.length; i++) {
-      const char = raw.charCodeAt(i);
-      hash = ((hash << 5) - hash + char) | 0;
-    }
-    return `bpi_${Math.abs(hash).toString(16).padStart(16, '0')}`;
+    const bytes = new TextEncoder().encode(raw);
+    const digest = await globalThis.crypto.subtle.digest(algorithm, bytes);
+    const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return \`\${algorithm.toLowerCase()}:\${hex}\`;
   }
 }
