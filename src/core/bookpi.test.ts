@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { BookPI } from "./bookpi";
 
@@ -12,6 +13,7 @@ describe("BookPI cryptographic anchors", () => {
     });
 
     expect(anchor.hash).toMatch(/^sha-256:[a-f0-9]{64}$/u);
+    expect(anchor.prevHash).toBeNull();
     expect(bookpi.getLastHash()).toBe(anchor.hash);
     expect(bookpi.getAnchors()).toHaveLength(1);
   });
@@ -26,6 +28,9 @@ describe("BookPI cryptographic anchors", () => {
 
     expect(anchors).toHaveLength(3);
     expect(new Set(anchors.map((anchor) => anchor.hash)).size).toBe(3);
+    expect(anchors[0].prevHash).toBeNull();
+    expect(anchors[1].prevHash).toBe(anchors[0].hash);
+    expect(anchors[2].prevHash).toBe(anchors[1].hash);
     expect(bookpi.getAnchors().map((anchor) => anchor.hash)).toEqual(anchors.map((anchor) => anchor.hash));
     expect(bookpi.getLastHash()).toBe(anchors[2].hash);
   });
