@@ -59,7 +59,7 @@ export class MSRThreatToBookPIAdapter {
   async anchorContext(context: MSRThreatContext) {
     const level = mapThreatToBookPILevel(context.currentLevel);
 
-    this.bookpi.anchorEvent({
+    await this.bookpi.anchorEvent({
       domain: "threat",
       type: "threat_context_snapshot",
       level,
@@ -94,11 +94,11 @@ export class MSRThreatToBookPIAdapter {
    * Atajo: registra tanto la señal individual como el contexto agregado
    * en una sola llamada, pensado para incidentes importantes.
    */
-  anchorSignalAndContext(
+  async anchorSignalAndContext(
     signal: MSRThreatSignal,
     context: MSRThreatContext,
   ) {
-    this.anchorSignal(signal);
-    this.anchorContext(context);
+    await this.anchorSignal(signal);
+    await this.anchorContext(context);
   }
 }
