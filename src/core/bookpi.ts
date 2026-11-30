@@ -1,7 +1,7 @@
 /**
  * BookPI™ — Core BookPI Class
- * Interfaz unificada para auditoría civilizatoria inmutable.
- * Usado por guardianías, constitución, protocolos y bootstrap.
+ * Registro en memoria con encadenamiento SHA mediante Web Crypto.
+ * No es almacenamiento persistente ni una blockchain distribuida.
  */
 
 export interface BookPIConfig {
@@ -33,8 +33,8 @@ export interface BookPIAnchorResult {
 
 /**
  * BookPI — Libro civilizatorio de auditoría.
- * Registra eventos con hash-chain en memoria.
- * Los eventos críticos se marcan como candidatos a ledger (MSR).
+ * Genera digest criptográfico sobre el evento y el hash previo.
+ * Los eventos críticos se marcan como candidatos a ledger (MSR); esto no confirma anclaje externo.
  */
 export class BookPI {
   private readonly config: BookPIConfig;
