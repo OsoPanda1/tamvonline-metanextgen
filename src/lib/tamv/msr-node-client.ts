@@ -129,7 +129,6 @@ export class MSRNodeClient {
   }
 
   async submitSignedTransaction(tx: MSRSignedTransaction): Promise<MSRSubmitResult> {
-    await this.getInfo();
     if (!isRecord(tx) || !isRecord(tx.body) || !Array.isArray(tx.signatures)) {
       throw new MSRNodeClientError("Transaction must contain body and signatures.", "PROTOCOL");
     }
@@ -142,6 +141,7 @@ export class MSRNodeClient {
       || tx.signatures.length < 1) {
       throw new MSRNodeClientError("Signed transaction body is incomplete.", "PROTOCOL");
     }
+    await this.getInfo();
 
     const data = await this.request("/v3/tx", {
       method: "POST",
@@ -159,10 +159,10 @@ export class MSRNodeClient {
   }
 
   async getBalance(cellId: string): Promise<MSRBalance> {
-    await this.getInfo();
     if (!cellId.trim() || cellId.length > 256) {
       throw new MSRNodeClientError("cellId must contain 1–256 characters.", "PROTOCOL");
     }
+    await this.getInfo();
     const data = await this.request(`/v3/msr/balance/${encodeURIComponent(cellId)}`);
     if (!isRecord(data)
       || data.cell_id !== cellId
@@ -175,10 +175,10 @@ export class MSRNodeClient {
   }
 
   async getInclusionProof(entryHash: string): Promise<Record<string, unknown>> {
-    await this.getInfo();
     if (!HASH_RE.test(entryHash)) {
       throw new MSRNodeClientError("entryHash must be a 64-character lowercase hex hash.", "PROTOCOL");
     }
+    await this.getInfo();
     const data = await this.request(`/v3/bookpi/verify/${entryHash}`);
     if (!isRecord(data) || data.entry_hash !== entryHash || typeof data.master_msr_root !== "string") {
       throw new MSRNodeClientError("MSR inclusion proof response violates the expected contract.", "PROTOCOL");
